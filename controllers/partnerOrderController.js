@@ -7,7 +7,7 @@ const {
   applyStatusChange,
   serializeOrder
 } = require('../services/orderStatus');
-const { emitOrderEvent, joinOrderRooms } = require('../services/orderHelper');
+const { emitOrderEvent } = require('../services/orderHelper');
 
 const resolveOrderByParam = async (orderIdOrDbId) => {
   if (!orderIdOrDbId) return null;
@@ -25,15 +25,6 @@ const getOrders = async (req, res) => {
 
   const orders = await Order.find({}).sort({ createdAt: -1 });
   const payload = orders.map((order) => serializeOrder(order));
-
-  const io = req.app.get('io');
-  const socketId = req.query.socketId || req.headers['x-socket-id'];
-  if (io && socketId) {
-    const socket = joinOrderRooms(io, socketId, { _id: partner._id, role: partner.role });
-    if (socket) {
-      socket.emit('orders:init', payload);
-    }
-  }
 
   return res.json({ ok: true, orders: payload });
 };
@@ -73,7 +64,38 @@ const updateOrderStatus = async (req, res) => {
   return res.json({ ok: true, order: serializeOrder(order) });
 };
 
+const updatePaymentStatus = async (req, res) => {
+  const partnerId = req.partner.partnerId;
+  const partner = await Partner.findById(partnerId).select('role');
+  if (!partner) return res.status(404).json({ ok: false, message: 'Partner not found' });
+
+  const { orderId } = req.params;
+  const { paymentStatus } = req.body;
+
+  if (!paymentStatus || !['Pending', 'Done'].includes(paymentStatus)) {
+    return res.status(400).json({ ok: false, message: 'Invalid payment status. Must be Pending or Done' });
+  }
+
+  const order = await resolveOrderByParam(orderId);
+  if (!order) return res.status(404).json({ ok: false, message: 'Order not found' });
+
+  // Check if payment method is cod or online and current status is pending
+  if (!['cod', 'online'].includes(order.payment.method) || order.payment.status !== 'Pending') {
+    return res.status(400).json({ ok: false, message: 'Payment status can only be updated for COD or online payments with pending status' });
+  }
+
+  // Update payment status
+  order.payment.status = paymentStatus;
+  await order.save();
+
+  const io = req.app.get('io');
+  emitOrderEvent(io, 'orders:payment-status', { orderId: order.orderId, paymentStatus: order.payment.status }, order.user);
+
+  return res.json({ ok: true, order: serializeOrder(order) });
+};
+
 module.exports = {
   getOrders,
-  updateOrderStatus
+  updateOrderStatus,
+  updatePaymentStatus
 };

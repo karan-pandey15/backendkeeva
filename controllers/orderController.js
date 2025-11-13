@@ -19,11 +19,12 @@ const {
   applyStatusChange,
   serializeOrder
 } = require('../services/orderStatus');
+const { markCouponUsed } = require('./couponController');
 
 const createOrder = async (req, res) => {
   try {
     const userId = req.user.userId;
-    const { items, pricing, payment = {}, delivery, addressId, address } = req.body;
+    const { items, pricing, payment = {}, delivery, addressId, address, couponCode } = req.body;
 
     const paymentMethod = payment.method ? String(payment.method).toLowerCase() : 'cod';
     const isOnlinePayment = paymentMethod === 'online' || paymentMethod === 'razorpay';
@@ -58,6 +59,7 @@ const createOrder = async (req, res) => {
       address: selectedAddress,
       payment: paymentPayload,
       delivery: deliveryPayload,
+      couponCode: couponCode || null,
       status: 'Pending',
       statusHistory: [{
         status: 'Pending',
@@ -66,8 +68,13 @@ const createOrder = async (req, res) => {
       }]
     });
 
+    // Mark coupon as used if applied
+    if (couponCode && pricing.couponDiscount > 0) {
+      await markCouponUsed(userId, couponCode.toUpperCase());
+    }
+
     const io = req.app.get('io');
-    emitOrderEvent(io, 'orders:new', order.toObject(), userId);
+    emitOrderEvent(io, 'orders:new', serializeOrder(order), userId);
 
     const payload = order.toObject();
     delete payload.__v;

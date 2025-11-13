@@ -167,6 +167,8 @@ const orderSchema = new mongoose.Schema({
   payment: { type: paymentSchema, required: true },
   delivery: { type: deliverySchema, required: true },
 
+  couponCode: { type: String, default: null },
+
   status: {
     type: String,
     enum: ['Pending', 'Accepted', 'Assigned', 'OutForDelivery', 'Delivered', 'Cancelled'],

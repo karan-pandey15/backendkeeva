@@ -34,7 +34,8 @@ const partnerSchema = new mongoose.Schema({
   emergency_contact_name: { type: String, default: '' },
   emergency_contact_number: { type: String, default: '' },
   role: { type: String, enum: ALLOWED_ROLES, default: 'rider' },
-  is_active: { type: Boolean, default: true }
+  is_active: { type: Boolean, default: true },
+  average_rating: { type: Number, default: 0, min: 0, max: 5 }
 }, { timestamps: true });
 
 partnerSchema.statics.normalizePhoneNumber = function(phoneNumber) {

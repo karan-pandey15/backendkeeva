@@ -190,15 +190,8 @@ const verifyPayment = async (req, res) => {
       order.payment.method = 'online';
     }
 
-    const statusChanged = order.status !== 'Accepted';
-    if (statusChanged) {
-      order.status = 'Accepted';
-      order.statusHistory.push({
-        status: 'Accepted',
-        updatedBy: { user: order.user._id, role: order.user.role },
-        updatedAt: new Date()
-      });
-    }
+    // Keep order status as 'Pending' after payment verification
+    // Removed automatic status change to 'Accepted'
 
     await order.save();
 

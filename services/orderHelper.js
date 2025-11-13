@@ -4,6 +4,7 @@ const DEFAULT_TAX_RATE = 0.03;
 const ORDER_ROOM_PREFIX = 'orders:user:';
 const ADMIN_ROOM = 'orders:admin';
 const RIDER_ROOM = 'orders:rider';
+const PARTNER_ROOM = 'orders:partner';
 
 const resolveUserId = (userId) => {
   if (!userId) return null;
@@ -21,6 +22,7 @@ const emitOrderEvent = (io, eventName, payload, userId) => {
     io.to(`${ORDER_ROOM_PREFIX}${normalizedUserId}`).emit(eventName, payload);
   }
   io.to(ADMIN_ROOM).emit(eventName, payload);
+  io.to(PARTNER_ROOM).emit(eventName, payload);
   io.to(RIDER_ROOM).emit(eventName, payload);
 };
 
@@ -29,11 +31,14 @@ const joinOrderRooms = (io, socketId, user) => {
   const socket = io.sockets.sockets.get(socketId);
   if (!socket) return null;
 
-  if (user.role === 'customer') {
+  const role = typeof user.role === 'string' ? user.role.toLowerCase() : '';
+  if (role === 'customer') {
     socket.join(`${ORDER_ROOM_PREFIX}${user._id.toString()}`);
-  } else if (user.role === 'admin') {
+  } else if (role === 'admin') {
     socket.join(ADMIN_ROOM);
-  } else if (user.role === 'rider') {
+  } else if (role === 'partner') {
+    socket.join(PARTNER_ROOM);
+  } else if (role === 'rider') {
     socket.join(RIDER_ROOM);
   }
 
@@ -128,6 +133,7 @@ module.exports = {
   ORDER_ROOM_PREFIX,
   ADMIN_ROOM,
   RIDER_ROOM,
+  PARTNER_ROOM,
   resolveUserId,
   emitOrderEvent,
   joinOrderRooms,

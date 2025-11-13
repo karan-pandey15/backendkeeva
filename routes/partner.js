@@ -19,7 +19,7 @@ router.patch('/:id', updatePartner);
 router.delete('/:id', deletePartner);
 
 // Partner authentication
-router.post('/login/send-otp', sendOtp);
+router.post('/login/send-otp', sendOtp); 
 router.post('/login/verify-otp', verifyOtp);
 
 // Partner profile (requires token)
